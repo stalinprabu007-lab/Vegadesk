@@ -1,0 +1,6 @@
+{
+  "name": "VegaDesk",
+  "description": "Algorithmic crypto options trading platform with technical analysis charting, backtesting, Delta Exchange API integration, automated risk alerts, and cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

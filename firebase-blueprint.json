@@ -1,0 +1,379 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated trader profile, theme preference, dashboard layout, and risk configuration.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["dark", "light"]
+        },
+        "executionMode": {
+          "type": "string",
+          "enum": ["paper", "delta_live"]
+        },
+        "dashboardLayout": {
+          "type": "array",
+          "description": "Ordered list of visible dashboard widget identifiers (max 12)."
+        },
+        "riskConfig": {
+          "type": "object",
+          "description": "Automated risk management thresholds."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "theme", "executionMode", "dashboardLayout", "riskConfig", "createdAt", "updatedAt"]
+    },
+    "AlgoStrategy": {
+      "title": "AlgoStrategy",
+      "description": "Indicator-driven algorithmic crypto options strategy configuration.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "asset": {
+          "type": "string",
+          "enum": ["BTC", "ETH"]
+        },
+        "timeframe": {
+          "type": "string",
+          "enum": ["1m", "5m", "15m", "1h", "4h", "1d"]
+        },
+        "indicatorType": {
+          "type": "string",
+          "enum": ["RSI_EMA", "BOLLINGER_IV", "MACD_MOMENTUM", "DELTA_STRADDLE"]
+        },
+        "optionType": {
+          "type": "string",
+          "enum": ["CALL", "PUT", "STRADDLE", "IRON_CONDOR"]
+        },
+        "targetDelta": {
+          "type": "number"
+        },
+        "lotSize": {
+          "type": "number"
+        },
+        "stopLossPct": {
+          "type": "number"
+        },
+        "takeProfitPct": {
+          "type": "number"
+        },
+        "rsiPeriod": {
+          "type": "number"
+        },
+        "rsiOversold": {
+          "type": "number"
+        },
+        "rsiOverbought": {
+          "type": "number"
+        },
+        "emaFast": {
+          "type": "number"
+        },
+        "emaSlow": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "PAUSED", "HALTED"]
+        },
+        "signalsCount": {
+          "type": "number"
+        },
+        "lastSignal": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id", "ownerId", "name", "asset", "timeframe", "indicatorType",
+        "optionType", "targetDelta", "lotSize", "stopLossPct", "takeProfitPct",
+        "rsiPeriod", "rsiOversold", "rsiOverbought", "emaFast", "emaSlow",
+        "status", "signalsCount", "lastSignal", "createdAt", "updatedAt"
+      ]
+    },
+    "TradeExecution": {
+      "title": "TradeExecution",
+      "description": "Real-time crypto options trade execution and position record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64
+        },
+        "asset": {
+          "type": "string",
+          "enum": ["BTC", "ETH"]
+        },
+        "optionType": {
+          "type": "string",
+          "enum": ["CALL", "PUT"]
+        },
+        "side": {
+          "type": "string",
+          "enum": ["BUY", "SELL"]
+        },
+        "strike": {
+          "type": "number"
+        },
+        "expiry": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32
+        },
+        "qty": {
+          "type": "number"
+        },
+        "entryPrice": {
+          "type": "number"
+        },
+        "exitPrice": {
+          "type": "number"
+        },
+        "pnlUsd": {
+          "type": "number"
+        },
+        "feeUsd": {
+          "type": "number"
+        },
+        "delta": {
+          "type": "number"
+        },
+        "iv": {
+          "type": "number"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["MANUAL", "ALGO", "DELTA_API"]
+        },
+        "strategyName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["OPEN", "CLOSED", "CANCELLED"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id", "ownerId", "symbol", "asset", "optionType", "side", "strike",
+        "expiry", "qty", "entryPrice", "exitPrice", "pnlUsd", "feeUsd",
+        "delta", "iv", "source", "strategyName", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "BacktestRun": {
+      "title": "BacktestRun",
+      "description": "Saved historical strategy backtest summary and performance metrics.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "strategyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "asset": {
+          "type": "string",
+          "enum": ["BTC", "ETH"]
+        },
+        "timeframe": {
+          "type": "string",
+          "enum": ["5m", "15m", "1h", "4h", "1d"]
+        },
+        "initialCapital": {
+          "type": "number"
+        },
+        "finalEquity": {
+          "type": "number"
+        },
+        "netReturnPct": {
+          "type": "number"
+        },
+        "sharpeRatio": {
+          "type": "number"
+        },
+        "maxDrawdownPct": {
+          "type": "number"
+        },
+        "winRatePct": {
+          "type": "number"
+        },
+        "profitFactor": {
+          "type": "number"
+        },
+        "totalTrades": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id", "ownerId", "strategyName", "asset", "timeframe",
+        "initialCapital", "finalEquity", "netReturnPct", "sharpeRatio",
+        "maxDrawdownPct", "winRatePct", "profitFactor", "totalTrades",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "RiskAlert": {
+      "title": "RiskAlert",
+      "description": "Automated risk management alert triggered by exposure or drawdown limits.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["INFO", "WARNING", "CRITICAL"]
+        },
+        "ruleType": {
+          "type": "string",
+          "enum": ["DAILY_LOSS", "DELTA_CAP", "VEGA_CAP", "MARGIN_WARN", "IV_SPIKE", "KILL_SWITCH"]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "metricValue": {
+          "type": "number"
+        },
+        "thresholdValue": {
+          "type": "number"
+        },
+        "acknowledged": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id", "ownerId", "severity", "ruleType", "message",
+        "metricValue", "thresholdValue", "acknowledged", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Trader preferences, risk thresholds, and customizable dashboard layout (strictly owner-only)."
+    },
+    "/strategies/{strategyId}": {
+      "schema": { "$ref": "#/entities/AlgoStrategy" },
+      "description": "User-owned algorithmic crypto options trading strategies."
+    },
+    "/trades/{tradeId}": {
+      "schema": { "$ref": "#/entities/TradeExecution" },
+      "description": "User-owned real-time trade executions and option positions."
+    },
+    "/backtests/{backtestId}": {
+      "schema": { "$ref": "#/entities/BacktestRun" },
+      "description": "User-owned historical backtest results."
+    },
+    "/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/RiskAlert" },
+      "description": "User-owned automated risk management alerts."
+    }
+  }
+}

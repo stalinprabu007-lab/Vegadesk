@@ -1,0 +1,281 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerId) {
+      return isVerifiedUser() && request.auth.uid == ownerId;
+    }
+
+    function isValidRiskConfig(cfg) {
+      return cfg is map
+        && cfg.keys().hasAll(['maxDailyLossUsd', 'maxDeltaExposure', 'maxVegaExposure', 'marginWarnPct', 'killSwitchActive'])
+        && cfg.keys().hasOnly(['maxDailyLossUsd', 'maxDeltaExposure', 'maxVegaExposure', 'marginWarnPct', 'killSwitchActive'])
+        && cfg.maxDailyLossUsd is number && cfg.maxDailyLossUsd >= 50 && cfg.maxDailyLossUsd <= 10000000
+        && cfg.maxDeltaExposure is number && cfg.maxDeltaExposure >= 0.1 && cfg.maxDeltaExposure <= 1000
+        && cfg.maxVegaExposure is number && cfg.maxVegaExposure >= 10 && cfg.maxVegaExposure <= 1000000
+        && cfg.marginWarnPct is number && cfg.marginWarnPct >= 10 && cfg.marginWarnPct <= 99
+        && cfg.killSwitchActive is bool;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'theme', 'executionMode', 'dashboardLayout', 'riskConfig', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'theme', 'executionMode', 'dashboardLayout', 'riskConfig', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && data.theme in ['dark', 'light']
+        && data.executionMode in ['paper', 'delta_live']
+        && data.dashboardLayout is list && data.dashboardLayout.size() >= 1 && data.dashboardLayout.size() <= 12 && data.dashboardLayout[0] is string
+        && isValidRiskConfig(data.riskConfig)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStrategy(data, strategyId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'asset', 'timeframe', 'indicatorType',
+          'optionType', 'targetDelta', 'lotSize', 'stopLossPct', 'takeProfitPct',
+          'rsiPeriod', 'rsiOversold', 'rsiOverbought', 'emaFast', 'emaSlow',
+          'status', 'signalsCount', 'lastSignal', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'asset', 'timeframe', 'indicatorType',
+          'optionType', 'targetDelta', 'lotSize', 'stopLossPct', 'takeProfitPct',
+          'rsiPeriod', 'rsiOversold', 'rsiOverbought', 'emaFast', 'emaSlow',
+          'status', 'signalsCount', 'lastSignal', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == strategyId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.asset in ['BTC', 'ETH']
+        && data.timeframe in ['1m', '5m', '15m', '1h', '4h', '1d']
+        && data.indicatorType in ['RSI_EMA', 'BOLLINGER_IV', 'MACD_MOMENTUM', 'DELTA_STRADDLE']
+        && data.optionType in ['CALL', 'PUT', 'STRADDLE', 'IRON_CONDOR']
+        && data.targetDelta is number && data.targetDelta >= 0.05 && data.targetDelta <= 0.95
+        && data.lotSize is number && data.lotSize >= 1 && data.lotSize <= 1000
+        && data.stopLossPct is number && data.stopLossPct >= 1 && data.stopLossPct <= 100
+        && data.takeProfitPct is number && data.takeProfitPct >= 1 && data.takeProfitPct <= 500
+        && data.rsiPeriod is number && data.rsiPeriod >= 2 && data.rsiPeriod <= 50
+        && data.rsiOversold is number && data.rsiOversold >= 5 && data.rsiOversold <= 50
+        && data.rsiOverbought is number && data.rsiOverbought >= 50 && data.rsiOverbought <= 95
+        && data.emaFast is number && data.emaFast >= 2 && data.emaFast <= 100
+        && data.emaSlow is number && data.emaSlow >= 5 && data.emaSlow <= 250
+        && data.status in ['ACTIVE', 'PAUSED', 'HALTED']
+        && data.signalsCount is number && data.signalsCount >= 0
+        && data.lastSignal is string && data.lastSignal.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrade(data, tradeId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'symbol', 'asset', 'optionType', 'side', 'strike',
+          'expiry', 'qty', 'entryPrice', 'exitPrice', 'pnlUsd', 'feeUsd',
+          'delta', 'iv', 'source', 'strategyName', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'symbol', 'asset', 'optionType', 'side', 'strike',
+          'expiry', 'qty', 'entryPrice', 'exitPrice', 'pnlUsd', 'feeUsd',
+          'delta', 'iv', 'source', 'strategyName', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == tradeId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && data.symbol is string && data.symbol.size() >= 3 && data.symbol.size() <= 64
+        && data.asset in ['BTC', 'ETH']
+        && data.optionType in ['CALL', 'PUT']
+        && data.side in ['BUY', 'SELL']
+        && data.strike is number && data.strike > 0
+        && data.expiry is string && data.expiry.size() >= 4 && data.expiry.size() <= 32
+        && data.qty is number && data.qty > 0 && data.qty <= 10000
+        && data.entryPrice is number && data.entryPrice >= 0
+        && data.exitPrice is number && data.exitPrice >= 0
+        && data.pnlUsd is number
+        && data.feeUsd is number && data.feeUsd >= 0
+        && data.delta is number && data.delta >= -1 && data.delta <= 1
+        && data.iv is number && data.iv >= 0 && data.iv <= 500
+        && data.source in ['MANUAL', 'ALGO', 'DELTA_API']
+        && data.strategyName is string && data.strategyName.size() <= 80
+        && data.status in ['OPEN', 'CLOSED', 'CANCELLED']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBacktest(data, backtestId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'strategyName', 'asset', 'timeframe',
+          'initialCapital', 'finalEquity', 'netReturnPct', 'sharpeRatio',
+          'maxDrawdownPct', 'winRatePct', 'profitFactor', 'totalTrades',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'strategyName', 'asset', 'timeframe',
+          'initialCapital', 'finalEquity', 'netReturnPct', 'sharpeRatio',
+          'maxDrawdownPct', 'winRatePct', 'profitFactor', 'totalTrades',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == backtestId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && data.strategyName is string && data.strategyName.size() >= 1 && data.strategyName.size() <= 80
+        && data.asset in ['BTC', 'ETH']
+        && data.timeframe in ['5m', '15m', '1h', '4h', '1d']
+        && data.initialCapital is number && data.initialCapital > 0
+        && data.finalEquity is number && data.finalEquity >= 0
+        && data.netReturnPct is number
+        && data.sharpeRatio is number
+        && data.maxDrawdownPct is number && data.maxDrawdownPct >= 0
+        && data.winRatePct is number && data.winRatePct >= 0 && data.winRatePct <= 100
+        && data.profitFactor is number && data.profitFactor >= 0
+        && data.totalTrades is number && data.totalTrades >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAlert(data, alertId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'severity', 'ruleType', 'message',
+          'metricValue', 'thresholdValue', 'acknowledged', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'severity', 'ruleType', 'message',
+          'metricValue', 'thresholdValue', 'acknowledged', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == alertId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && data.severity in ['INFO', 'WARNING', 'CRITICAL']
+        && data.ruleType in ['DAILY_LOSS', 'DELTA_CAP', 'VEGA_CAP', 'MARGIN_WARN', 'IV_SPIKE', 'KILL_SWITCH']
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 240
+        && data.metricValue is number
+        && data.thresholdValue is number
+        && data.acknowledged is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Users collection: PII isolated, no list queries allowed
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['executionMode', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['dashboardLayout', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['riskConfig', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'theme', 'executionMode', 'dashboardLayout', 'riskConfig', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+
+    // Algorithmic Strategies
+    match /strategies/{strategyId} {
+      allow get: if isValidId(strategyId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(strategyId)
+        && isVerifiedUser()
+        && isValidStrategy(incoming(), strategyId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(strategyId)
+        && isOwner(existing().ownerId)
+        && isValidStrategy(incoming(), strategyId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['signalsCount', 'lastSignal', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'asset', 'timeframe', 'indicatorType', 'optionType', 'targetDelta', 'lotSize', 'stopLossPct', 'takeProfitPct', 'rsiPeriod', 'rsiOversold', 'rsiOverbought', 'emaFast', 'emaSlow', 'status', 'updatedAt'])
+        );
+      allow delete: if isValidId(strategyId) && isOwner(existing().ownerId);
+    }
+
+    // Trade Executions & Positions
+    match /trades/{tradeId} {
+      allow get: if isValidId(tradeId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(tradeId)
+        && isVerifiedUser()
+        && isValidTrade(incoming(), tradeId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(tradeId)
+        && isOwner(existing().ownerId)
+        && isValidTrade(incoming(), tradeId)
+        && existing().status == 'OPEN'
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['exitPrice', 'pnlUsd', 'feeUsd', 'status', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+
+    // Backtest Runs
+    match /backtests/{backtestId} {
+      allow get: if isValidId(backtestId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(backtestId)
+        && isVerifiedUser()
+        && isValidBacktest(incoming(), backtestId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(backtestId) && isOwner(existing().ownerId);
+    }
+
+    // Risk Management Alerts
+    match /alerts/{alertId} {
+      allow get: if isValidId(alertId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(alertId)
+        && isVerifiedUser()
+        && isValidAlert(incoming(), alertId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(alertId)
+        && isOwner(existing().ownerId)
+        && isValidAlert(incoming(), alertId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['acknowledged', 'updatedAt']);
+      allow delete: if isValidId(alertId) && isOwner(existing().ownerId);
+    }
+  }
+}
